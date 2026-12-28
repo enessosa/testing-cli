@@ -29,6 +29,7 @@ Make sure `~/.local/bin` is on your `PATH`.
 | `testing logs REPO [SERVICE]` | follow the logs |
 | `testing stop REPO` | stop the test system and keep its data |
 | `testing reset-db REPO` | stop the test system and delete all its data (asks first) |
+| `testing optidash [on\|off]` | turn the connection to the optiDash dashboard on or off, or show its state |
 | `testing update [-b, --branch=BRANCH]` | update this CLI from GitHub (default: `main`) |
 
 Every command supports `-h, --help`. `testing -V` shows the installed commit.
@@ -77,6 +78,20 @@ Configs in `repos/` are shipped with the CLI. A file with the same name in `~/.c
 
 Cookies are shared between ports on the same host. If the app uses a session cookie, give the test system its own cookie
 name through `env_override`. Otherwise, test and production log each other out.
+
+## optiDash connection
+
+optiDash, a dashboard for the home server, can show the test systems in their own view. The connection is off by
+default:
+
+```bash
+testing optidash on     # includes test systems that are already running
+testing optidash off    # hides the view in optiDash
+```
+
+While it is on, `refresh`, `stop` and `reset-db` keep `~/.local/share/testing/optidash/systems.json` up to date with
+the name, branch, commit and port of every deployed test system. optiDash only reads this file and needs no access to
+Docker. New repositories show up after their first `refresh`.
 
 ## Isolation from production
 

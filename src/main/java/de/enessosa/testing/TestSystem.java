@@ -69,6 +69,7 @@ public class TestSystem {
         compose.run("build");
         // force-recreate: otherwise nginx keeps using the old backend IP
         compose.run("up", "-d", "--force-recreate", "--remove-orphans");
+        Optidash.standard().sync();
         String host = compose.content().path("services").path(config.web().service()).path("ports").path(0)
             .path("host_ip").asText("");
         waitHealthy(config.health(), URI.create("http://"
@@ -212,8 +213,16 @@ public class TestSystem {
         return Shell.start(full, ROOT, null, null, false, true).exitCode();
     }
 
+    /** Removes the containers and keeps the data. */
+    public int stop() {
+        int exit = run("down");
+        Optidash.standard().sync();
+        return exit;
+    }
+
     public int deleteData() {
         int exit = run("down", "--volumes");
+        Optidash.standard().sync();
         String volumes = Shell.output("docker", "volume", "ls", "-q", "--filter",
             "label=com.docker.compose.project=" + project);
         for (String volume : volumes.lines().toList()) {
