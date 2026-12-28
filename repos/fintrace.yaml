@@ -1,0 +1,15 @@
+repo: enessosa/FinTrace
+branch: main
+compose: docker-compose.yml
+web:
+  service: frontend
+  port: 80
+prod_port: 8590
+prod_port_var: APP_PORT
+prod_env: /srv/fintrace/.env
+# braucht nichts aus der Prod-.env, dort steht nur das Prod-DB-Passwort
+env_services: [backend]
+env_allow: []
+health:
+  path: /api/budget/categories
+  status: [200]

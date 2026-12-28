@@ -1,0 +1,18 @@
+repo: enessosa/MediaSystem
+branch: main
+compose: docker-compose.yml
+web:
+  service: frontend
+  port: 80
+prod_port: 8580
+prod_port_var: APP_PORT
+prod_env: /srv/mediasystem/.env
+env_services: [backend]
+env_allow: [TMDB_API_KEY, RAWG_API_KEY]
+env_override:
+  # Cookies gelten pro Host, nicht pro Port: sonst loggen sich Prod und Test gegenseitig aus
+  SERVER_SERVLET_SESSION_COOKIE_NAME: JSESSIONID_TEST
+health:
+  # 401/403 = Backend läuft (Login nötig), 502 = Backend noch nicht da
+  path: /api/users/me
+  status: [401, 403]
