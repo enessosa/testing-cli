@@ -13,7 +13,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
-/** Leitet eine vorsichtige Start-Config aus dem Repo ab. Aus der Prod-.env wird nichts übernommen. */
+/** Derives a cautious initial config from the repository. Nothing is taken from the production .env. */
 public final class DefaultConfig {
 
     private static final List<String> COMPOSE_NAMES =
@@ -25,19 +25,19 @@ public final class DefaultConfig {
 
     private DefaultConfig() { }
 
-    /** Legt die Config an und gibt ihren Inhalt zurück. */
+    /** Creates the config and returns its content. */
     public static String create(String key, Path target) {
         Shell.Result result = Shell.capture(false, "gh", "repo", "view", key, "--json",
             "nameWithOwner,defaultBranchRef");
         if (!result.ok()) {
-            throw new UserError("Repo '" + key + "' gibt es auf deinem GitHub-Account nicht");
+            throw new UserError("Repository '" + key + "' does not exist in your GitHub account");
         }
         try {
             JsonNode repo = new ObjectMapper().readTree(result.output());
             String name = repo.path("nameWithOwner").asText();
             String branch = repo.path("defaultBranchRef").path("name").asText();
             if (branch.isEmpty()) {
-                throw new UserError(name + " ist noch leer");
+                throw new UserError(name + " is still empty");
             }
             Checkout checkout = Checkout.fetch(key, name, branch);
             String yaml = render(name, branch, checkout.dir(), findProd(key));
@@ -46,7 +46,7 @@ public final class DefaultConfig {
             RepoConfig.load(target);
             return yaml;
         } catch (IOException e) {
-            throw new UserError("Config konnte nicht angelegt werden: " + e.getMessage());
+            throw new UserError("Could not create the config: " + e.getMessage());
         }
     }
 
@@ -70,32 +70,32 @@ public final class DefaultConfig {
             web = "app";
             envService = web;
             port = instruction(dockerfile, "EXPOSE\\s+(\\d+)").map(Integer::parseInt).orElse(8080);
-            yaml.append("# keine Compose-Datei mit build im Repo, deshalb stehen die Services hier\n")
+            yaml.append("# no Compose file with build in the repository, so the services are defined here\n")
                 .append("services:\n  app:\n    build: .\n");
             instruction(dockerfile, "VOLUME\\s+\\[?\"?(/[^\\s\",\\]]+)").ifPresent(path ->
-                // Bei Compose-Dateien kommen die Volumes aus dem Repo, hier aus dem Dockerfile
+                // Compose files bring their own volumes, here they come from the Dockerfile
                 yaml.append("    volumes:\n      - type: volume\n        source: data\n        target: ")
                     .append(path).append('\n'));
         } else {
-            throw new UserError(repo + " hat weder eine Compose-Datei mit build noch ein Dockerfile");
+            throw new UserError(repo + " has neither a Compose file with build nor a Dockerfile");
         }
 
         int prodPort = prod.port() != null ? prod.port() : published != null ? published : port;
         yaml.append("web:\n  service: ").append(web).append("\n  port: ").append(port).append('\n');
-        yaml.append("# das Testsystem läuft auf prod_port + 1\nprod_port: ").append(prodPort).append('\n');
+        yaml.append("# the test system runs on prod_port + 1\nprod_port: ").append(prodPort).append('\n');
         yaml.append("env_services: [").append(envService).append("]\n");
         if (prod.env() != null) {
             yaml.append("prod_env: ").append(prod.env()).append('\n');
-            yaml.append("# Nur eintragen, was im Testsystem keinen Schaden anrichtet (keine Prod-DB, kein Mailversand).\n")
-                .append("# Vorhanden: ").append(String.join(", ", EnvFile.read(prod.env()).keySet())).append('\n');
+            yaml.append("# Only add what is harmless in a test system (no production database, no mail server).\n")
+                .append("# Available: ").append(String.join(", ", EnvFile.read(prod.env()).keySet())).append('\n');
         }
         yaml.append("env_allow: []\nenv_override: {}\n");
-        yaml.append("# status leer = jeder HTTP-Code unter 500 gilt als gestartet\n")
+        yaml.append("# empty status = any HTTP status below 500 counts as started\n")
             .append("health:\n  path: /\n  status: []\n");
         return yaml.toString();
     }
 
-    /** Sucht im Hauptordner und eine Ebene darunter nach einer Compose-Datei, die selbst baut. */
+    /** Looks for a Compose file with build in the root directory and one level below. */
     private static Optional<Path> findCompose(Path checkout) throws IOException {
         List<Path> dirs;
         try (Stream<Path> children = Files.list(checkout)) {
@@ -126,15 +126,15 @@ public final class DefaultConfig {
                 return service.getKey();
             }
         }
-        throw new UserError("In der Compose-Datei veröffentlicht kein gebauter Service einen Port. "
-            + "Die Config muss von Hand angelegt werden, siehe README.");
+        throw new UserError("No service with build publishes a port in the Compose file. "
+            + "Create the config by hand, see README.");
     }
 
     static int containerPort(JsonNode mapping) {
         String value = mapping.isObject() ? mapping.path("target").asText() : mapping.asText();
         Matcher m = Pattern.compile("(\\d+)(?:/\\w+)?$").matcher(value);
         if (!m.find()) {
-            throw new UserError("Port '" + value + "' in der Compose-Datei nicht lesbar");
+            throw new UserError("Port '" + value + "' in the Compose file is not readable");
         }
         return Integer.parseInt(m.group(1));
     }
@@ -154,7 +154,7 @@ public final class DefaultConfig {
         return Optional.ofNullable(last);
     }
 
-    /** Sucht das Prod-System unter /srv, z. B. study.io in /srv/studyio. */
+    /** Looks for the production system in /srv, e.g. my.app in /srv/myapp. */
     private static Prod findProd(String key) throws IOException {
         Path env = null;
         Integer port = null;

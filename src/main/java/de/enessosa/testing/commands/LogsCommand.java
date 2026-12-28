@@ -7,16 +7,16 @@ import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
 import picocli.CommandLine.Parameters;
 
-@Command(name = "logs", description = "Logs verfolgen.")
+@Command(name = "logs", description = "Follow the logs of a test system.")
 public class LogsCommand implements Callable<Integer> {
 
-    @Option(names = {"-h", "--help"}, usageHelp = true, description = "Diese Hilfe anzeigen")
+    @Option(names = {"-h", "--help"}, usageHelp = true, description = "Show this usage and exit")
     private boolean showHelp;
 
-    @Parameters(index = "0", paramLabel = "REPO", description = "Name des Repos")
+    @Parameters(index = "0", paramLabel = "REPO", description = "Name of the repository")
     private String repo;
 
-    @Parameters(index = "1", arity = "0..1", paramLabel = "SERVICE", description = "z. B. backend, sonst alle")
+    @Parameters(index = "1", arity = "0..1", paramLabel = "SERVICE", description = "e.g. backend (default: all services)")
     private String service;
 
     @Override

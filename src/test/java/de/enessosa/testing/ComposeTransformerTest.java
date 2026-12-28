@@ -93,7 +93,7 @@ class ComposeTransformerTest {
         "volumes: [{type: bind, source: CHECKOUT/../other, target: /data}]"
     })
     void refusesAccessToHostOrProd(String setting) {
-        assertThatThrownBy(() -> web(setting)).isInstanceOf(UserError.class).hasMessageContaining("Nicht sicher");
+        assertThatThrownBy(() -> web(setting)).isInstanceOf(UserError.class).hasMessageContaining("Cannot be separated safely");
     }
 
     @Test
@@ -117,7 +117,7 @@ class ComposeTransformerTest {
     })
     void refusesSharedResources(String section) {
         assertThatThrownBy(() -> transform("services: {web: {build: {context: .}}}\n" + section, Map.of()))
-            .isInstanceOf(UserError.class).hasMessageContaining("Nicht sicher");
+            .isInstanceOf(UserError.class).hasMessageContaining("Cannot be separated safely");
     }
 
     @Test

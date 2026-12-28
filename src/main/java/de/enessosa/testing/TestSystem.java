@@ -23,7 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
 
-/** Ein Testsystem als Compose-Projekt {@code <repo>-test}. */
+/** A test system as Compose project {@code <repo>-test}. */
 public class TestSystem {
 
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -41,11 +41,11 @@ public class TestSystem {
     public void refresh(RepoConfig config, String branch) {
         try (FileChannel channel = openLock(); FileLock lock = channel.tryLock()) {
             if (lock == null) {
-                throw new UserError("Für " + key + " läuft bereits ein Refresh");
+                throw new UserError("A refresh of " + key + " is already running");
             }
             deploy(config, branch);
         } catch (IOException e) {
-            throw new UserError("Lock-Datei nicht nutzbar: " + e.getMessage());
+            throw new UserError("Cannot use the lock file: " + e.getMessage());
         }
     }
 
@@ -57,7 +57,7 @@ public class TestSystem {
 
         Checkout checkout = Checkout.fetch(key, config.repo(), branch);
         String commit = checkout.describe();
-        System.out.println("Deploye " + config.repo() + " " + branch + ": " + commit);
+        System.out.println("Deploying " + config.repo() + " " + branch + ": " + commit);
 
         Compose compose = resolve(config, checkout, env);
         new ComposeTransformer(checkout.dir(), config).apply(compose.content(), port, env, Map.of(
@@ -67,17 +67,17 @@ public class TestSystem {
             "testing.port", String.valueOf(port)));
 
         compose.run("build");
-        // force-recreate: nginx merkt sich sonst die alte Backend-IP
+        // force-recreate: otherwise nginx keeps using the old backend IP
         compose.run("up", "-d", "--force-recreate", "--remove-orphans");
         String host = compose.content().path("services").path(config.web().service()).path("ports").path(0)
             .path("host_ip").asText("");
         waitHealthy(config.health(), URI.create("http://"
             + (host.isEmpty() || host.equals("0.0.0.0") ? "127.0.0.1" : host) + ":" + port + config.health().path()));
 
-        // nur alte Images dieses Projekts aufräumen
+        // only clean up old images of this project
         Shell.capture(false, "docker", "image", "prune", "-f", "--filter",
             "label=com.docker.compose.project=" + project);
-        System.out.println("Fertig: http://" + (host.isEmpty() || host.equals("0.0.0.0") ? hostname() : host)
+        System.out.println("Ready: http://" + (host.isEmpty() || host.equals("0.0.0.0") ? hostname() : host)
             + ":" + port);
     }
 
@@ -87,14 +87,14 @@ public class TestSystem {
             if (prodVars.containsKey(name)) {
                 env.put(name, prodVars.get(name));
             } else {
-                System.err.println("Warnung: " + name + " fehlt in " + config.prodEnv());
+                System.err.println("Warning: " + name + " is missing in " + config.prodEnv());
             }
         }
         env.putAll(config.envOverride());
         TreeSet<String> skipped = new TreeSet<>(prodVars.keySet());
         skipped.removeAll(env.keySet());
         if (!skipped.isEmpty()) {
-            System.out.println("Nicht aus der Prod-.env übernommen: " + String.join(", ", skipped));
+            System.out.println("Not taken from the production .env: " + String.join(", ", skipped));
         }
         return env;
     }
@@ -109,11 +109,11 @@ public class TestSystem {
             socket.setReuseAddress(true);
             socket.bind(new InetSocketAddress(port));
         } catch (IOException e) {
-            throw new UserError("Port " + port + " ist schon belegt" + (owner.isEmpty() ? "" : " von " + owner));
+            throw new UserError("Port " + port + " is already in use" + (owner.isEmpty() ? "" : " by " + owner));
         }
     }
 
-    /** Compose-Config, die nur über stdin läuft, damit keine Secrets auf der Platte landen. */
+    /** Compose config that is only passed through stdin, so that no secrets are written to disk. */
     private record Compose(List<String> command, Map<String, String> env, ObjectNode content) {
 
         void run(String... args) {
@@ -121,7 +121,7 @@ public class TestSystem {
             full.addAll(List.of("-f", "-"));
             full.addAll(List.of(args));
             if (!Shell.start(full, ROOT, env, content.toString(), false, true).ok()) {
-                throw new UserError("docker compose " + args[0] + " ist fehlgeschlagen");
+                throw new UserError("docker compose " + args[0] + " failed");
             }
         }
     }
@@ -129,7 +129,7 @@ public class TestSystem {
     private Compose resolve(RepoConfig config, Checkout checkout, Map<String, String> env) {
         Path file = checkout.dir().resolve(config.compose() == null ? "compose.yaml" : config.compose()).normalize();
         if (config.compose() != null && !(file.startsWith(checkout.dir()) && Files.isRegularFile(file))) {
-            throw new UserError("Compose-Datei " + config.compose() + " gibt es auf diesem Branch nicht");
+            throw new UserError("Compose file " + config.compose() + " does not exist on this branch");
         }
         List<String> command = List.of("docker", "compose", "-p", project, "--project-directory",
             file.getParent().toString(), "--env-file", "/dev/null");
@@ -142,16 +142,16 @@ public class TestSystem {
             ? inlineCompose(config.services()).toString() : "";
         Shell.Result result = Shell.start(full, ROOT, processEnv, stdin, true, true);
         if (!result.ok()) {
-            throw new UserError("Compose-Datei nicht auflösbar. Fehlende Variablen gehören in env_override.");
+            throw new UserError("Cannot resolve the Compose file. Add missing variables to env_override.");
         }
         try {
             return new Compose(command, processEnv, (ObjectNode) JSON.readTree(result.output()));
         } catch (JsonProcessingException e) {
-            throw new UserError("Unerwartete Ausgabe von docker compose config");
+            throw new UserError("Unexpected output of docker compose config");
         }
     }
 
-    /** Compose verlangt, dass benannte Volumes zusätzlich auf oberster Ebene stehen. */
+    /** Compose requires named volumes to be declared at the top level as well. */
     static ObjectNode inlineCompose(JsonNode services) {
         ObjectNode compose = JSON.createObjectNode();
         compose.set("services", services);
@@ -165,7 +165,7 @@ public class TestSystem {
         return compose;
     }
 
-    /** Nur was Docker selbst braucht: Variablen aus der Shell sollen nicht ins Testsystem rutschen. */
+    /** Only what Docker itself needs: shell variables must not leak into the test system. */
     private static Map<String, String> cleanEnvironment() {
         Map<String, String> env = new HashMap<>();
         System.getenv().forEach((name, value) -> {
@@ -195,20 +195,20 @@ public class TestSystem {
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new UserError("abgebrochen");
+            throw new UserError("aborted");
         }
         run("ps", "-a");
         run("logs", "--tail", "60");
-        throw new UserError(uri + " antwortet nicht wie erwartet (HTTP " + code + "). Passt die Test-DB nicht zu den "
-            + "Migrationen (z. B. nach Branch-Wechsel), hilft: testing reset-db " + key + ", danach testing refresh "
+        throw new UserError(uri + " does not respond as expected (HTTP " + code + "). If the test database does not match the "
+            + "migrations (e.g. after switching branches), run: testing reset-db " + key + ", then testing refresh "
             + key);
     }
 
-    /** Compose-Befehl auf das laufende Projekt, ohne Compose-Datei. */
+    /** Runs a Compose command on the existing project, without a Compose file. */
     public int run(String... args) {
         List<String> full = new ArrayList<>(List.of("docker", "compose", "-p", project));
         full.addAll(List.of(args));
-        // Start in /, sonst nimmt Compose eine Datei aus dem aktuellen Ordner
+        // run in /, otherwise Compose picks up a file from the current directory
         return Shell.start(full, ROOT, null, null, false, true).exitCode();
     }
 

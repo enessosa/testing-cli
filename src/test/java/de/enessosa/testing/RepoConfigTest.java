@@ -43,7 +43,7 @@ class RepoConfigTest {
     @Test
     void onlyAllowedProdVariablesAreUsed() {
         RepoConfig config = new RepoConfig("a/b", null, "c", null, new RepoConfig.Web("w", 1), 1, null,
-            Path.of("/x"), null, List.of("KEY", "FEHLT"), Map.of("MODE", "test"), null);
+            Path.of("/x"), null, List.of("KEY", "MISSING"), Map.of("MODE", "test"), null);
         assertThat(TestSystem.selectEnv(config, Map.of("KEY", "1", "SMTP_PASSWORD", "2", "MODE", "prod")))
             .containsOnly(Map.entry("KEY", "1"), Map.entry("MODE", "test"));
     }
@@ -58,6 +58,6 @@ class RepoConfigTest {
     void rejectsPathsAsRepoName() {
         assertThat(ConfigStore.key("MediaSystem")).isEqualTo("mediasystem");
         assertThatThrownBy(() -> ConfigStore.key("../x")).isInstanceOf(UserError.class);
-        assertThatThrownBy(() -> ConfigStore.key("fremd/repo")).isInstanceOf(UserError.class);
+        assertThatThrownBy(() -> ConfigStore.key("other/repo")).isInstanceOf(UserError.class);
     }
 }

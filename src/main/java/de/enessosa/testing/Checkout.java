@@ -4,7 +4,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Eigener Checkout pro Repo, immer frisch von GitHub. Lokale Projektordner werden nie benutzt. */
+/** Separate checkout per repository, always fetched from GitHub. Local project folders are never used. */
 public record Checkout(Path dir) {
 
     public static Checkout fetch(String key, String repo, String branch) {
@@ -14,12 +14,12 @@ public record Checkout(Path dir) {
             try {
                 Files.createDirectories(dir.getParent());
             } catch (IOException e) {
-                throw new UserError("Ordner nicht anlegbar: " + dir.getParent());
+                throw new UserError("Cannot create directory: " + dir.getParent());
             }
             Shell.output("git", "clone", "-q", "https://github.com/" + repo + ".git", path);
         }
         if (!Shell.capture(true, "git", "-C", path, "fetch", "-q", "origin", "refs/heads/" + branch).ok()) {
-            throw new UserError("Branch '" + branch + "' konnte nicht von GitHub geholt werden");
+            throw new UserError("Could not fetch branch '" + branch + "' from GitHub");
         }
         Shell.output("git", "-C", path, "checkout", "-q", "--force", "--detach", "FETCH_HEAD");
         return new Checkout(dir);

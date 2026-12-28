@@ -9,7 +9,7 @@ import java.util.Optional;
 import java.util.TreeSet;
 import java.util.stream.Stream;
 
-/** Findet Configs: eigene in ~/.config/testing haben Vorrang vor den mitgelieferten. */
+/** Finds configs: user configs in ~/.config/testing take precedence over shipped ones. */
 public class ConfigStore {
 
     private final Path userDir;
@@ -26,10 +26,10 @@ public class ConfigStore {
             Path.of(shipped == null ? "repos" : shipped));
     }
 
-    /** Kleingeschriebener Name, unter dem Config, Checkout und Compose-Projekt laufen. */
+    /** Lower-case name used for the config, the checkout and the Compose project. */
     public static String key(String repo) {
         if (!repo.matches("[A-Za-z0-9][A-Za-z0-9._-]*")) {
-            throw new UserError("Ungültiger Repo-Name '" + repo + "', erwartet wird nur der Name, z. B. mediasystem");
+            throw new UserError("Invalid repository name '" + repo + "', expected just the name, e.g. mediasystem");
         }
         return repo.toLowerCase(Locale.ROOT);
     }
@@ -40,8 +40,8 @@ public class ConfigStore {
     }
 
     public RepoConfig require(String key) {
-        Path file = find(key).orElseThrow(() -> new UserError("'" + key + "' hat noch keine Config. "
-            + "Anlegen mit: testing refresh " + key + " --force-creation"));
+        Path file = find(key).orElseThrow(() -> new UserError("'" + key + "' has no config yet. "
+            + "Create one with: testing refresh " + key + " --force-creation"));
         return RepoConfig.load(file);
     }
 
@@ -59,7 +59,7 @@ public class ConfigStore {
                 files.map(f -> f.getFileName().toString()).filter(n -> n.endsWith(".yaml"))
                     .forEach(n -> keys.add(n.substring(0, n.length() - ".yaml".length())));
             } catch (IOException e) {
-                throw new UserError("Configs in " + dir + " nicht lesbar: " + e.getMessage());
+                throw new UserError("Cannot read configs in " + dir + ": " + e.getMessage());
             }
         }
         return List.copyOf(keys);

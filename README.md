@@ -31,7 +31,7 @@ Make sure `~/.local/bin` is on your `PATH`.
 | `testing reset-db REPO` | stop the test system and delete all its data (asks first) |
 | `testing update [-b, --branch=BRANCH]` | update this CLI from GitHub (default: `main`) |
 
-Every command supports `-h, --help`. `testing -V` shows the installed commit. The CLI output is in German.
+Every command supports `-h, --help`. `testing -V` shows the installed commit.
 
 After the first installation, `testing update` is enough. If the build or the tests fail, the installed version stays
 in place.

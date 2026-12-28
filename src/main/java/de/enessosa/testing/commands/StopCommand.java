@@ -7,13 +7,13 @@ import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
 import picocli.CommandLine.Parameters;
 
-@Command(name = "stop", description = "Testsystem stoppen, Test-Daten bleiben erhalten.")
+@Command(name = "stop", description = "Stop a test system and keep its data.")
 public class StopCommand implements Callable<Integer> {
 
-    @Option(names = {"-h", "--help"}, usageHelp = true, description = "Diese Hilfe anzeigen")
+    @Option(names = {"-h", "--help"}, usageHelp = true, description = "Show this usage and exit")
     private boolean showHelp;
 
-    @Parameters(paramLabel = "REPO", description = "Name des Repos")
+    @Parameters(paramLabel = "REPO", description = "Name of the repository")
     private String repo;
 
     @Override

@@ -11,15 +11,15 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Config eines Repos.
+ * Config of a repository.
  *
- * @param compose Compose-Datei im Repo, alternativ {@code services}
- * @param services Compose-Services direkt in der Config, für Repos ohne passende Compose-Datei
- * @param web Service und Container-Port, der erreichbar sein soll
- * @param prodPort Port des Prod-Systems, das Testsystem bekommt den nächsten
- * @param prodPortVar optionale Variable aus der Prod-.env, die prodPort überschreibt
- * @param envServices Services, die die Variablen aus envAllow und envOverride bekommen
- * @param envAllow Variablen, die aus der Prod-.env übernommen werden, alle anderen bleiben draußen
+ * @param compose Compose file in the repository, alternative to {@code services}
+ * @param services Compose services defined in the config, for repositories without a suitable Compose file
+ * @param web service and container port to publish
+ * @param prodPort port of the production system, the test system gets the next one
+ * @param prodPortVar optional variable from the production .env that overrides prodPort
+ * @param envServices services that receive the variables from envAllow and envOverride
+ * @param envAllow variables to take from the production .env, all others are left out
  */
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 public record RepoConfig(
@@ -40,7 +40,7 @@ public record RepoConfig(
 
     public record Web(String service, int port) { }
 
-    /** @param status erwartete HTTP-Codes, leer = alles unter 500 */
+    /** @param status expected HTTP status codes, empty = anything below 500 */
     public record Health(String path, List<Integer> status) {
         public Health {
             path = path == null ? "/" : path;
@@ -65,22 +65,22 @@ public record RepoConfig(
         try {
             config = YAML.readValue(file.toFile(), RepoConfig.class);
         } catch (IOException e) {
-            throw new UserError("Config " + file + " ist ungültig: " + e.getMessage());
+            throw new UserError("Config " + file + " is invalid: " + e.getMessage());
         }
         if (config.repo == null || config.web == null || config.web.service() == null || config.web.port() <= 0
             || config.prodPort <= 0) {
-            throw new UserError("Config " + file + " braucht mindestens repo, web.service, web.port und prod_port");
+            throw new UserError("Config " + file + " needs at least repo, web.service, web.port and prod_port");
         }
         if ((config.compose == null) == (config.services == null)) {
-            throw new UserError("Config " + file + " braucht genau eins von compose oder services");
+            throw new UserError("Config " + file + " needs exactly one of compose or services");
         }
         if (!config.envAllow.isEmpty() && config.prodEnv == null) {
-            throw new UserError("Config " + file + ": env_allow braucht prod_env");
+            throw new UserError("Config " + file + ": env_allow requires prod_env");
         }
         return config;
     }
 
-    /** Prod-Port + 1. */
+    /** Production port + 1. */
     public int testPort(Map<String, String> prodVars) {
         String value = prodPortVar == null ? null : prodVars.get(prodPortVar);
         if (value == null || value.isBlank()) {
@@ -89,7 +89,7 @@ public record RepoConfig(
         try {
             return Integer.parseInt(value.trim()) + 1;
         } catch (NumberFormatException e) {
-            throw new UserError(prodPortVar + " in " + prodEnv + " ist keine Portnummer");
+            throw new UserError(prodPortVar + " in " + prodEnv + " is not a port number");
         }
     }
 }

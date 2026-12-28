@@ -29,7 +29,7 @@ class TestingCliTest {
 
     @Test
     void warnsWhenRepoHasNoConfig() {
-        assertThat(cli.execute("refresh", "gibt-es-sicher-nicht")).isEqualTo(1);
-        assertThat(err.toString()).contains("Warnung", "--force-creation");
+        assertThat(cli.execute("refresh", "does-not-exist-for-sure")).isEqualTo(1);
+        assertThat(err.toString()).contains("Warning", "--force-creation");
     }
 }

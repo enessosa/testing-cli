@@ -1,6 +1,6 @@
 package de.enessosa.testing;
 
-/** Fehler mit einer Meldung für den Nutzer, wird ohne Stacktrace ausgegeben. */
+/** Error with a message for the user, printed without a stack trace. */
 public class UserError extends RuntimeException {
 
     private static final long serialVersionUID = 1L;

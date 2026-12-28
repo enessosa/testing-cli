@@ -9,27 +9,27 @@ import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
 import picocli.CommandLine.Parameters;
 
-@Command(name = "reset-db", description = "Testsystem stoppen und alle Test-Daten löschen (Datenbank und andere Volumes).")
+@Command(name = "reset-db", description = "Stop a test system and delete all its data (database and other volumes).")
 public class ResetDbCommand implements Callable<Integer> {
 
-    @Option(names = {"-h", "--help"}, usageHelp = true, description = "Diese Hilfe anzeigen")
+    @Option(names = {"-h", "--help"}, usageHelp = true, description = "Show this usage and exit")
     private boolean showHelp;
 
-    @Parameters(paramLabel = "REPO", description = "Name des Repos")
+    @Parameters(paramLabel = "REPO", description = "Name of the repository")
     private String repo;
 
     @Override
     public Integer call() {
         String key = ConfigStore.key(repo);
         ConfigStore.standard().require(key);
-        System.out.print("Test-Daten von " + key + " wirklich löschen? [j/N] ");
+        System.out.print("Really delete the test data of " + key + "? [y/N] ");
         System.out.flush();
         Scanner in = new Scanner(System.in);
-        if (!in.hasNextLine() || !in.nextLine().strip().equalsIgnoreCase("j")) {
-            throw new UserError("abgebrochen");
+        if (!in.hasNextLine() || !in.nextLine().strip().equalsIgnoreCase("y")) {
+            throw new UserError("aborted");
         }
         int exit = new TestSystem(key).deleteData();
-        System.out.println("Gelöscht. Neu starten mit: testing refresh " + key);
+        System.out.println("Deleted. Start again with: testing refresh " + key);
         return exit;
     }
 }

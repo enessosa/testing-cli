@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Baut und testet das CLI im JDK-Container und installiert es nach ~/.local.
-# Java muss dafür nicht installiert sein, der Build läuft in Docker.
+# Builds and tests the CLI in a JDK container and installs it to ~/.local.
+# Java does not have to be installed, the build runs in Docker.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 app="$HOME/.local/share/testing/app"
@@ -16,7 +16,7 @@ for part in bin lib repos; do
 done
 rsync -a --delete "$root/build/runtime/" "$app/runtime/"
 
-# Stand für "testing update" und "testing --version"
+# Installed commit for "testing update" and "testing --version"
 commit="$(git -C "$root" rev-parse HEAD)"
 commit="${commit:0:12}"
 [ -z "$(git -C "$root" status --porcelain)" ] || commit="$commit-dirty"
@@ -27,4 +27,4 @@ cat > "$HOME/.local/bin/testing" <<EOF
 JAVA_HOME="$app/runtime" TESTING_REPOS="$app/repos" exec "$app/bin/testing" "\$@"
 EOF
 chmod +x "$HOME/.local/bin/testing"
-echo "Installiert: testing"
+echo "Installed: testing"

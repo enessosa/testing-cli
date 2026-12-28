@@ -44,14 +44,14 @@ class DefaultConfigTest {
     @Test
     void fallsBackToDockerfileAndNeverAllowsProdVariables() throws IOException {
         Files.writeString(checkout.resolve("Dockerfile"), "FROM node\nVOLUME /data\nEXPOSE 3000\n");
-        Path env = Files.writeString(out.resolve(".env"), "SMTP_PASSWORD=geheim\n");
+        Path env = Files.writeString(out.resolve(".env"), "SMTP_PASSWORD=secret\n");
 
         RepoConfig config = create(new DefaultConfig.Prod(env, 8610));
 
         assertThat(config.testPort(EnvFile.read(env))).isEqualTo(8611);
         assertThat(config.envAllow()).isEmpty();
         assertThat(TestSystem.inlineCompose(config.services()).at("/volumes").has("data")).isTrue();
-        assertThat(Files.readString(out.resolve("x.yaml"))).contains("SMTP_PASSWORD").doesNotContain("geheim");
+        assertThat(Files.readString(out.resolve("x.yaml"))).contains("SMTP_PASSWORD").doesNotContain("secret");
     }
 
     @Test

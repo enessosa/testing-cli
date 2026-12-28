@@ -12,7 +12,7 @@ import picocli.CommandLine.Option;
 
 @Command(name = "testing",
     versionProvider = Installation.class,
-    description = "Testsysteme für eigene GitHub-Repos, getrennt vom Prod-System.",
+    description = "Isolated test systems for your GitHub repositories.",
     subcommands = {
         RefreshCommand.class,
         StatusCommand.class,
@@ -23,10 +23,10 @@ import picocli.CommandLine.Option;
     })
 public final class TestingCli {
 
-    @Option(names = {"-h", "--help"}, usageHelp = true, description = "Diese Hilfe anzeigen")
+    @Option(names = {"-h", "--help"}, usageHelp = true, description = "Show this usage and exit")
     private boolean showHelp;
 
-    @Option(names = {"-V", "--version"}, versionHelp = true, description = "Version anzeigen")
+    @Option(names = {"-V", "--version"}, versionHelp = true, description = "Show the installed version and exit")
     private boolean showVersion;
 
     public static void main(String[] args) {
@@ -35,7 +35,7 @@ public final class TestingCli {
 
     static CommandLine commandLine() {
         CommandLine cli = new CommandLine(new TestingCli());
-        // ohne Subcommand die Hilfe zeigen
+        // show the usage when no subcommand is given
         cli.setExecutionStrategy(result -> {
             if (!result.hasSubcommand() && !result.isUsageHelpRequested() && !result.isVersionHelpRequested()) {
                 cli.usage(cli.getOut());
@@ -47,7 +47,7 @@ public final class TestingCli {
             if (!(e instanceof UserError)) {
                 throw e;
             }
-            cmd.getErr().println("Fehler: " + e.getMessage());
+            cmd.getErr().println("Error: " + e.getMessage());
             return 1;
         });
         return cli;
