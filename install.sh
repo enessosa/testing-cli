@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Baut und testet das CLI im JDK-Container und installiert es nach ~/.local.
-# Auf dem Server wird nur Docker gebraucht, kein Java.
+# Java muss dafür nicht installiert sein, der Build läuft in Docker.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 app="$HOME/.local/share/testing/app"

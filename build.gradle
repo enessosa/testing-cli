@@ -50,7 +50,7 @@ distributions {
   }
 }
 
-// Eigene kleine Java-Laufzeit, damit auf dem Server kein Java installiert sein muss
+// Eigene kleine Java-Laufzeit, damit kein Java installiert sein muss
 tasks.register('jlink', Exec) {
   def out = layout.buildDirectory.dir('runtime').get().asFile
   outputs.dir(out)
