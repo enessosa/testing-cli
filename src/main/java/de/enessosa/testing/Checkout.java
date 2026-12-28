@@ -25,6 +25,10 @@ public record Checkout(Path dir) {
         return new Checkout(dir);
     }
 
+    public String commit() {
+        return Shell.output("git", "-C", dir.toString(), "rev-parse", "HEAD").substring(0, 12);
+    }
+
     public String describe() {
         return Shell.output("git", "-C", dir.toString(), "log", "-1", "--format=%h %s");
     }
