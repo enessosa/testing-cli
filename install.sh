@@ -16,6 +16,12 @@ for part in bin lib repos; do
 done
 rsync -a --delete "$root/build/runtime/" "$app/runtime/"
 
+# Stand für "testing update" und "testing --version"
+commit="$(git -C "$root" rev-parse HEAD)"
+commit="${commit:0:12}"
+[ -z "$(git -C "$root" status --porcelain)" ] || commit="$commit-dirty"
+echo "$commit" > "$app/commit"
+
 cat > "$HOME/.local/bin/testing" <<EOF
 #!/bin/sh
 JAVA_HOME="$app/runtime" TESTING_REPOS="$app/repos" exec "$app/bin/testing" "\$@"

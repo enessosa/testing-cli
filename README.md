@@ -1,4 +1,4 @@
-# mediasystem-cli: `testing`
+# testing-cli
 
 Testsysteme für die eigenen GitHub-Repos auf dem Heimserver, getrennt vom jeweiligen Prod-System.
 Geschrieben in Java (picocli), Aufbau nach dem Vorbild von [mc-image-helper](https://github.com/itzg/mc-image-helper).
@@ -17,8 +17,12 @@ testing refresh mediasystem -b xyz    # bestimmter Branch
 | `testing logs REPO [SERVICE]` | Logs verfolgen |
 | `testing stop REPO` | stoppen, Test-Daten bleiben erhalten |
 | `testing reset-db REPO` | alle Test-Daten löschen (mit Rückfrage) |
+| `testing update [-b, --branch=BRANCH]` | dieses CLI von GitHub aktualisieren (Standard: `main`) |
 
-Jeder Befehl kennt `-h, --help`.
+Jeder Befehl kennt `-h, --help`. `testing -V` zeigt den installierten Commit.
+
+`install.sh` ist nur für die erste Installation und lokale Änderungen nötig, danach reicht `testing update`.
+Schlagen Build oder Tests fehl, bleibt die alte Version installiert.
 
 ## Neues Repo
 

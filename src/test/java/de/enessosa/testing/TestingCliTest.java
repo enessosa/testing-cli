@@ -16,7 +16,8 @@ class TestingCliTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"refresh x -b y -f", "refresh x --branch=y --force-creation", "refresh -b y x",
-        "logs x", "logs x backend", "stop x", "reset-db x", "status"})
+        "logs x", "logs x backend", "stop x", "reset-db x", "status",
+        "update", "update -b x"})
     void acceptsShortAndLongOptions(String args) {
         cli.parseArgs(args.split(" "));
     }

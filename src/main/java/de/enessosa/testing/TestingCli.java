@@ -5,19 +5,21 @@ import de.enessosa.testing.commands.RefreshCommand;
 import de.enessosa.testing.commands.ResetDbCommand;
 import de.enessosa.testing.commands.StatusCommand;
 import de.enessosa.testing.commands.StopCommand;
+import de.enessosa.testing.commands.UpdateCommand;
 import picocli.CommandLine;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
 
 @Command(name = "testing",
-    version = "testing 1.0.0",
+    versionProvider = Installation.class,
     description = "Testsysteme für eigene GitHub-Repos, getrennt vom Prod-System.",
     subcommands = {
         RefreshCommand.class,
         StatusCommand.class,
         LogsCommand.class,
         StopCommand.class,
-        ResetDbCommand.class
+        ResetDbCommand.class,
+        UpdateCommand.class
     })
 public final class TestingCli {
 
