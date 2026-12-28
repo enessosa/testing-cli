@@ -15,12 +15,12 @@ usage() {
   cat <<'EOF'
 Aufruf: mediasys-test <subcommand> [args]
 
-  refresh         aktuellen main-Stand von GitHub holen, bauen und starten
-  status          Container, Version und Port anzeigen
-  logs [service]  Logs verfolgen (backend, frontend, postgres)
-  stop            Testsystem stoppen, Datenbank bleibt erhalten
-  reset-db        Testsystem stoppen und Test-Datenbank löschen
-  help            diese Hilfe anzeigen
+  refresh [-b|--branch <name>]  Stand von GitHub holen, bauen und starten (Standard: main)
+  status                        Container, Version und Port anzeigen
+  logs [service]                Logs verfolgen (backend, frontend, postgres)
+  stop                          Testsystem stoppen, Datenbank bleibt erhalten
+  reset-db                      Testsystem stoppen und Test-Datenbank löschen
+  help                          diese Hilfe anzeigen
 EOF
 }
 
@@ -56,14 +56,23 @@ wait_healthy() {
 }
 
 refresh() {
+  local branch=main
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      -b|--branch) [ -n "${2:-}" ] || die "$1 braucht einen Branchnamen"; branch="$2"; shift 2 ;;
+      --branch=?*) branch="${1#*=}"; shift ;;
+      *) usage >&2; exit 2 ;;
+    esac
+  done
+
   mkdir -p "$STATE"
   exec 9> "$STATE/lock"
   flock -n 9 || die "es läuft bereits ein Refresh"
 
   [ -d "$SRC/.git" ] || git clone -q "$REPO_URL" "$SRC"
-  git -C "$SRC" fetch -q origin main
+  git -C "$SRC" fetch -q origin "refs/heads/$branch" || die "Branch '$branch' konnte nicht von GitHub geholt werden"
   git -C "$SRC" checkout -q --force --detach FETCH_HEAD
-  echo "Deploye main: $(git -C "$SRC" log -1 --format='%h %s')"
+  echo "Deploye $branch: $(git -C "$SRC" log -1 --format='%h %s')"
 
   compose build
   # force-recreate: nginx merkt sich sonst die alte Backend-IP
@@ -71,7 +80,7 @@ refresh() {
   if ! wait_healthy; then
     compose ps -a
     compose logs --tail 60 backend
-    die "Testsystem startet nicht. Passt die Test-DB nicht zu den Migrationen, hilft: mediasys-test reset-db, danach mediasys-test refresh"
+    die "Testsystem startet nicht. Passt die Test-DB nicht zu den Migrationen (z. B. nach Branch-Wechsel), hilft: mediasys-test reset-db, danach mediasys-test refresh"
   fi
   # nur alte Images dieses Projekts aufräumen
   docker image prune -f --filter "label=com.docker.compose.project=$PROJECT" > /dev/null
@@ -99,7 +108,7 @@ cmd="${1:-help}"
 case "${1:-}" in -h|--help) cmd=help; shift $# ;; esac
 
 case "$cmd" in
-  refresh)  no_args "$@"; refresh ;;
+  refresh)  refresh "$@" ;;
   status)   no_args "$@"; status ;;
   logs)     compose logs -f --tail 100 "$@" ;;
   stop)     no_args "$@"; compose down ;;
