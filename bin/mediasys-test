@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Testsystem für MediaSystem. Aufruf: mediasys-test <befehl> oder mediasys-test-<befehl>
+# Testsystem für MediaSystem. Aufruf: mediasys-test <subcommand> [args]
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
@@ -13,11 +13,14 @@ die() { echo "Fehler: $*" >&2; exit 1; }
 
 usage() {
   cat <<'EOF'
-mediasys-test-refresh [branch|tag|commit]  neuesten Stand bauen und starten (Standard: main)
-mediasys-test-status                       Container, Version und URL anzeigen
-mediasys-test-logs [service]               Logs verfolgen (backend, frontend, postgres)
-mediasys-test-stop                         Testsystem stoppen, Datenbank bleibt erhalten
-mediasys-test-reset-db                     Testsystem stoppen und Test-Datenbank löschen
+Aufruf: mediasys-test <subcommand> [args]
+
+  refresh         aktuellen main-Stand von GitHub holen, bauen und starten
+  status          Container, Version und Port anzeigen
+  logs [service]  Logs verfolgen (backend, frontend, postgres)
+  stop            Testsystem stoppen, Datenbank bleibt erhalten
+  reset-db        Testsystem stoppen und Test-Datenbank löschen
+  help            diese Hilfe anzeigen
 EOF
 }
 
@@ -32,7 +35,7 @@ URL="http://127.0.0.1:$APP_PORT"
 export APP_PORT POSTGRES_DB=mediasystem POSTGRES_USER=mediasystem POSTGRES_PASSWORD=mediasystem
 
 compose() {
-  [ -f "$SRC/docker-compose.yml" ] || die "noch nichts deployt, zuerst mediasys-test-refresh ausführen"
+  [ -f "$SRC/docker-compose.yml" ] || die "noch nichts deployt, zuerst mediasys-test refresh ausführen"
   docker compose -p "$PROJECT" --project-directory "$SRC" --env-file "$PROD_ENV_FILE" \
     -f "$SRC/docker-compose.yml" -f "$ROOT/compose.test.yaml" "$@"
 }
@@ -53,17 +56,14 @@ wait_healthy() {
 }
 
 refresh() {
-  local ref="${1:-main}" commit
   mkdir -p "$STATE"
   exec 9> "$STATE/lock"
   flock -n 9 || die "es läuft bereits ein Refresh"
 
   [ -d "$SRC/.git" ] || git clone -q "$REPO_URL" "$SRC"
-  git -C "$SRC" fetch -q --prune --tags --force origin
-  commit="$(git -C "$SRC" rev-parse -q --verify "refs/remotes/origin/$ref^{commit}" ||
-            git -C "$SRC" rev-parse -q --verify "$ref^{commit}")" || die "'$ref' nicht gefunden"
-  git -C "$SRC" checkout -q --force --detach "$commit"
-  echo "Deploye $ref: $(git -C "$SRC" log -1 --format='%h %s')"
+  git -C "$SRC" fetch -q origin main
+  git -C "$SRC" checkout -q --force --detach FETCH_HEAD
+  echo "Deploye main: $(git -C "$SRC" log -1 --format='%h %s')"
 
   compose build
   # force-recreate: nginx merkt sich sonst die alte Backend-IP
@@ -71,7 +71,7 @@ refresh() {
   if ! wait_healthy; then
     compose ps -a
     compose logs --tail 60 backend
-    die "Testsystem startet nicht. Passt die Test-DB nicht zu den Migrationen (z. B. nach Branch-Wechsel), hilft mediasys-test-reset-db und ein neuer Refresh."
+    die "Testsystem startet nicht. Passt die Test-DB nicht zu den Migrationen, hilft: mediasys-test reset-db, danach mediasys-test refresh"
   fi
   # nur alte Images dieses Projekts aufräumen
   docker image prune -f --filter "label=com.docker.compose.project=$PROJECT" > /dev/null
@@ -89,25 +89,21 @@ reset_db() {
   read -r -p "Test-Datenbank wirklich löschen? [j/N] " answer
   [[ "$answer" =~ ^[jJ]$ ]] || die "abgebrochen"
   compose down --volumes
-  echo "Gelöscht. Neu starten mit mediasys-test-refresh"
+  echo "Gelöscht. Neu starten mit mediasys-test refresh"
 }
 
-name="$(basename "$0")"
-if [ "$name" != mediasys-test ]; then
-  cmd="${name#mediasys-test-}"
-else
-  cmd="${1:-help}"
-  [ $# -eq 0 ] || shift
-fi
+no_args() { [ $# -eq 0 ] || { usage >&2; exit 2; }; }
 
-case "${1:-}" in -h|--help) usage; exit 0 ;; esac
+cmd="${1:-help}"
+[ $# -eq 0 ] || shift
+case "${1:-}" in -h|--help) cmd=help; shift $# ;; esac
 
 case "$cmd" in
-  refresh)  refresh "$@" ;;
-  status)   status ;;
+  refresh)  no_args "$@"; refresh ;;
+  status)   no_args "$@"; status ;;
   logs)     compose logs -f --tail 100 "$@" ;;
-  stop)     compose down ;;
-  reset-db) reset_db ;;
+  stop)     no_args "$@"; compose down ;;
+  reset-db) no_args "$@"; reset_db ;;
   help|-h|--help) usage ;;
   *) usage >&2; exit 2 ;;
 esac

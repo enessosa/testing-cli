@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
-# Verlinkt die Befehle nach ~/.local/bin
+# Kopiert das CLI nach ~/.local, es läuft danach unabhängig von diesem Ordner.
 set -euo pipefail
-script="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/bin/mediasys-test"
-target="$HOME/.local/bin"
-mkdir -p "$target"
-ln -sfn "$script" "$target/mediasys-test"
-for cmd in refresh status logs stop reset-db; do
-  ln -sfn "$script" "$target/mediasys-test-$cmd"
-done
-echo "Befehle installiert in $target"
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+app="$HOME/.local/share/mediasystem-cli/app"
+install -D -m 755 "$root/bin/mediasys-test" "$app/bin/mediasys-test"
+install -D -m 644 "$root/compose.test.yaml" "$app/compose.test.yaml"
+mkdir -p "$HOME/.local/bin"
+ln -sfn "$app/bin/mediasys-test" "$HOME/.local/bin/mediasys-test"
+echo "Installiert: mediasys-test"
