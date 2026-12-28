@@ -1,11 +1,9 @@
 package de.enessosa.testing.commands;
 
 import de.enessosa.testing.ConfigStore;
-import de.enessosa.testing.Shell;
+import de.enessosa.testing.DeployedSystem;
 import java.io.PrintWriter;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
@@ -25,24 +23,19 @@ public class StatusCommand implements Runnable {
 
     @Override
     public void run() {
-        Map<String, List<String[]>> containers = new LinkedHashMap<>();
-        ConfigStore.standard().keys().forEach(key -> containers.put(key, new ArrayList<>()));
-        String output = Shell.output("docker", "ps", "-a", "--filter", "label=testing.repo", "--format",
-            "{{.Label \"testing.repo\"}}\t{{.Label \"testing.branch\"}}\t{{.Label \"testing.commit\"}}\t"
-                + "{{.Label \"testing.port\"}}\t{{.State}}");
-        output.lines().map(line -> line.split("\t", -1))
-            .forEach(c -> containers.computeIfAbsent(c[0], key -> new ArrayList<>()).add(c));
+        Map<String, DeployedSystem> systems = new LinkedHashMap<>();
+        ConfigStore.standard().keys().forEach(key -> systems.put(key, null));
+        DeployedSystem.list().forEach(system -> systems.put(system.repo(), system));
 
         PrintWriter out = spec.commandLine().getOut();
         out.printf(ROW, "REPO", "BRANCH", "COMMIT", "PORT", "CONTAINER");
-        containers.forEach((key, list) -> {
-            if (list.isEmpty()) {
+        systems.forEach((key, system) -> {
+            if (system == null) {
                 out.printf(ROW, key, "-", "-", "-", "stopped");
                 return;
             }
-            String[] first = list.getFirst();
-            long running = list.stream().filter(c -> c[4].equals("running")).count();
-            out.printf(ROW, key, first[1], first[2], first[3], running + "/" + list.size() + " running");
+            out.printf(ROW, key, system.branch(), system.commit(), system.port(),
+                system.running() + "/" + system.containers() + " running");
         });
         out.flush();
     }

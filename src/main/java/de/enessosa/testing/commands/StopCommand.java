@@ -20,6 +20,6 @@ public class StopCommand implements Callable<Integer> {
     public Integer call() {
         String key = ConfigStore.key(repo);
         ConfigStore.standard().require(key);
-        return new TestSystem(key).run("down");
+        return new TestSystem(key).stop();
     }
 }

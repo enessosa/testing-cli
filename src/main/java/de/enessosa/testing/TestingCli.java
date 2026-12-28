@@ -1,6 +1,7 @@
 package de.enessosa.testing;
 
 import de.enessosa.testing.commands.LogsCommand;
+import de.enessosa.testing.commands.OptidashCommand;
 import de.enessosa.testing.commands.RefreshCommand;
 import de.enessosa.testing.commands.ResetDbCommand;
 import de.enessosa.testing.commands.StatusCommand;
@@ -19,6 +20,7 @@ import picocli.CommandLine.Option;
         LogsCommand.class,
         StopCommand.class,
         ResetDbCommand.class,
+        OptidashCommand.class,
         UpdateCommand.class
     })
 public final class TestingCli {
