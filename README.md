@@ -1,52 +1,91 @@
 # testing-cli
 
-Testsysteme für die eigenen GitHub-Repos auf dem Heimserver, getrennt vom jeweiligen Prod-System.
-Geschrieben in Java (picocli), Aufbau nach dem Vorbild von [mc-image-helper](https://github.com/itzg/mc-image-helper).
+`testing` deploys test systems for your own GitHub repositories with Docker Compose. Each one runs next to its
+production system on the same machine, with its own containers, data and port.
+
+Written in Java with [picocli](https://picocli.info), structured after
+[mc-image-helper](https://github.com/itzg/mc-image-helper).
+
+## Getting started
+
+Requirements: Linux, Docker with Compose, `git`, `rsync` and the [GitHub CLI](https://cli.github.com) (`gh`, logged in).
+Java is not needed: the build runs in a container and ships its own small runtime.
 
 ```bash
-./install.sh                          # bauen, testen, installieren (braucht nur Docker, kein Java)
-testing refresh mediasystem           # main von GitHub bauen und starten
-testing refresh mediasystem -b xyz    # bestimmter Branch
+./install.sh                          # build, test and install to ~/.local
+testing refresh mediasystem           # build and start the default branch from GitHub
+testing refresh mediasystem -b xyz    # deploy a specific branch
 ```
 
-| Befehl | Wirkung |
+Make sure `~/.local/bin` is on your `PATH`.
+
+## Commands
+
+| Command | Effect |
 |---|---|
-| `testing refresh REPO [-b, --branch=BRANCH]` | Code von GitHub holen, bauen, starten, Health-Check |
-| `testing refresh REPO -f, --force-creation` | Default-Config anlegen, startet noch nichts |
-| `testing status` | alle Testsysteme mit Branch, Commit und Port |
-| `testing logs REPO [SERVICE]` | Logs verfolgen |
-| `testing stop REPO` | stoppen, Test-Daten bleiben erhalten |
-| `testing reset-db REPO` | alle Test-Daten löschen (mit Rückfrage) |
-| `testing update [-b, --branch=BRANCH]` | dieses CLI von GitHub aktualisieren (Standard: `main`) |
+| `testing refresh REPO [-b, --branch=BRANCH]` | fetch from GitHub, build, start and run a health check |
+| `testing refresh REPO -f, --force-creation` | create a default config if there is none, without starting anything |
+| `testing status` | list all test systems with branch, commit and port |
+| `testing logs REPO [SERVICE]` | follow the logs |
+| `testing stop REPO` | stop the test system and keep its data |
+| `testing reset-db REPO` | stop the test system and delete all its data (asks first) |
+| `testing update [-b, --branch=BRANCH]` | update this CLI from GitHub (default: `main`) |
 
-Jeder Befehl kennt `-h, --help`. `testing -V` zeigt den installierten Commit.
+Every command supports `-h, --help`. `testing -V` shows the installed commit. The CLI output is in German.
 
-`install.sh` ist nur für die erste Installation und lokale Änderungen nötig, danach reicht `testing update`.
-Schlagen Build oder Tests fehl, bleibt die alte Version installiert.
+After the first installation, `testing update` is enough. If the build or the tests fail, the installed version stays
+in place.
 
-## Neues Repo
+## Adding a repository
 
-Ohne Config gibt es nur eine Warnung. `testing refresh REPO --force-creation` leitet eine Config aus Compose-Datei
-oder Dockerfile ab und legt sie unter `~/.config/testing/REPO.yaml` ab. Sie übernimmt **nichts** aus der Prod-`.env`,
-listet aber die Namen der vorhandenen Variablen auf. Nach dem Prüfen startet ein normales `refresh` das System.
+A repository without a config only triggers a warning. `testing refresh REPO --force-creation` derives a config from the
+Compose file or the Dockerfile and writes it to `~/.config/testing/REPO.yaml`. Review it, then run a normal `refresh`.
 
-Mitgelieferte Configs liegen in `repos/`. Eine gleichnamige Datei in `~/.config/testing` hat Vorrang.
+If a production system exists in `/srv/REPO`, its port is detected and the variable names in its `.env` are listed in
+the config as a comment. **No** variable is passed on until you add it to `env_allow`.
 
-| Feld | Bedeutung |
+```yaml
+repo: owner/app
+branch: main
+compose: docker-compose.yml
+web:
+  service: frontend
+  port: 80
+prod_port: 8080            # the test system runs on 8081
+prod_env: /srv/app/.env
+env_services: [backend]
+env_allow: [SEARCH_API_KEY]
+env_override:
+  SESSION_COOKIE_NAME: SESSION_TEST
+health:
+  path: /api/health
+  status: [200]
+```
+
+| Field | Meaning |
 |---|---|
-| `repo`, `branch` | GitHub-Repo und Standard-Branch |
-| `compose` oder `services` | Compose-Datei im Repo oder Services direkt in der Config |
-| `web.service`, `web.port` | Service und Container-Port, der erreichbar sein soll |
-| `prod_port`, `prod_port_var` | Prod-Port, optional aus einer Variable der Prod-`.env`. Das Testsystem läuft auf dem nächsten Port |
-| `prod_env`, `env_allow` | Prod-`.env` und die Variablen, die daraus übernommen werden |
-| `env_override` | eigene Werte fürs Testsystem |
-| `env_services` | Services, die diese Variablen bekommen |
-| `health.path`, `health.status` | Health-Check, ohne `status` zählt alles unter HTTP 500 |
+| `repo`, `branch` | GitHub repository and default branch |
+| `compose` or `services` | Compose file in the repository, or services defined right in the config |
+| `web.service`, `web.port` | service and container port to publish |
+| `prod_port`, `prod_port_var` | production port, optionally read from a variable in the production `.env`; the test system uses the next port |
+| `prod_env`, `env_allow` | production `.env` and the variables to take from it |
+| `env_override` | values that only apply to the test system |
+| `env_services` | services that receive these variables |
+| `health.path`, `health.status` | health check; without `status`, anything below HTTP 500 passes |
 
-## Trennung von Prod
+Configs in `repos/` are shipped with the CLI. A file with the same name in `~/.config/testing` takes precedence.
 
-- Eigenes Compose-Projekt `REPO-test` mit eigenen Containern, Volumes, Netzen und Images.
-- Nur der Web-Port wird veröffentlicht.
-- Aus der Prod-`.env` kommt nur, was in `env_allow` steht. Die Werte werden nicht auf die Platte kopiert.
-- Abgelehnt werden: Host-Netzwerk, `privileged`, Geräte, externe Volumes und Netze, Ordner außerhalb des Checkouts.
-- Der Code kommt immer frisch von GitHub nach `~/.local/share/testing/src`, lokale Projektordner werden nie benutzt.
+Cookies are shared between ports on the same host. If the app uses a session cookie, give the test system its own cookie
+name through `env_override`. Otherwise, test and production log each other out.
+
+## Isolation from production
+
+- Every test system is its own Compose project, `REPO-test`, with separate containers, volumes, networks and images.
+- Only the web port is published.
+- Only variables listed in `env_allow` are taken from the production `.env`. Their values are not written to a file.
+- Setups that cannot be separated safely are refused: host networking, `privileged`, devices, external volumes or
+  networks, and bind mounts outside the checkout.
+- Code always comes fresh from GitHub into `~/.local/share/testing/src`. Local project folders are never used.
+
+Allowed variables are real credentials. Leave out anything with side effects, such as production databases or mail
+servers.
