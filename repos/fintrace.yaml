@@ -7,7 +7,7 @@ web:
 prod_port: 8590
 prod_port_var: APP_PORT
 prod_env: /srv/fintrace/.env
-# braucht nichts aus der Prod-.env, dort steht nur das Prod-DB-Passwort
+# needs nothing from the production .env, which only contains the database password
 env_services: [backend]
 env_allow: []
 health:

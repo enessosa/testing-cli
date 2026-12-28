@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Liest einfache .env-Dateien (KEY=VALUE, optional in Anführungszeichen). */
+/** Reads simple .env files (KEY=VALUE, optionally quoted). */
 public final class EnvFile {
 
     private static final Pattern LINE =
@@ -24,7 +24,7 @@ public final class EnvFile {
         try {
             return parse(Files.readAllLines(file));
         } catch (IOException e) {
-            throw new UserError("Prod-.env nicht lesbar: " + file);
+            throw new UserError("Cannot read production .env: " + file);
         }
     }
 
@@ -46,7 +46,7 @@ public final class EnvFile {
                 return value.substring(1, end);
             }
         }
-        // Kommentar hinter einem Wert ohne Anführungszeichen
+        // comment after an unquoted value
         return value.replaceFirst("(^|\\s+)#.*$", "");
     }
 }

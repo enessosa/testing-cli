@@ -10,9 +10,9 @@ prod_env: /srv/mediasystem/.env
 env_services: [backend]
 env_allow: [TMDB_API_KEY, RAWG_API_KEY]
 env_override:
-  # Cookies gelten pro Host, nicht pro Port: sonst loggen sich Prod und Test gegenseitig aus
+  # cookies are shared between ports: without this, production and test log each other out
   SERVER_SERVLET_SESSION_COOKIE_NAME: JSESSIONID_TEST
 health:
-  # 401/403 = Backend läuft (Login nötig), 502 = Backend noch nicht da
+  # 401/403 = backend is up (login required), 502 = backend not ready yet
   path: /api/users/me
   status: [401, 403]

@@ -8,7 +8,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
-/** Startet externe Programme (git, gh, docker). */
+/** Runs external programs (git, gh, docker). */
 public final class Shell {
 
     public record Result(int exitCode, String output) {
@@ -19,23 +19,23 @@ public final class Shell {
 
     private Shell() { }
 
-    /** Fängt stdout ab, Fehlerausgaben gehen ans Terminal oder werden verworfen. */
+    /** Captures stdout; stderr goes to the terminal or is discarded. */
     public static Result capture(boolean showErrors, String... command) {
         return start(List.of(command), null, null, null, true, showErrors);
     }
 
-    /** Wie {@link #capture}, bricht aber bei einem Fehler ab. */
+    /** Like {@link #capture}, but fails on a non-zero exit code. */
     public static String output(String... command) {
         Result result = capture(true, command);
         if (!result.ok()) {
-            throw new UserError(command[0] + " " + command[1] + " ist fehlgeschlagen");
+            throw new UserError(command[0] + " " + command[1] + " failed");
         }
         return result.output().strip();
     }
 
     /**
-     * @param env vollständige Umgebung des Programms, null = eigene Umgebung erben
-     * @param stdin Eingabe, null = Terminal erben
+     * @param env complete environment of the program, null = inherit
+     * @param stdin input, null = inherit the terminal
      */
     static Result start(List<String> command, Path dir, Map<String, String> env, String stdin, boolean capture,
         boolean showErrors) {
@@ -61,10 +61,10 @@ public final class Shell {
                 ? new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8) : "";
             return new Result(process.waitFor(), output);
         } catch (IOException e) {
-            throw new UserError(command.getFirst() + " konnte nicht ausgeführt werden: " + e.getMessage());
+            throw new UserError(command.getFirst() + " could not be executed: " + e.getMessage());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new UserError("abgebrochen");
+            throw new UserError("aborted");
         }
     }
 }

@@ -12,24 +12,24 @@ import picocli.CommandLine.Option;
 import picocli.CommandLine.Parameters;
 import picocli.CommandLine.Spec;
 
-@Command(name = "refresh", description = "Stand von GitHub holen, bauen und starten.")
+@Command(name = "refresh", description = "Fetch a repository from GitHub, build and start it.")
 public class RefreshCommand implements Callable<Integer> {
 
-    @Option(names = {"-h", "--help"}, usageHelp = true, description = "Diese Hilfe anzeigen")
+    @Option(names = {"-h", "--help"}, usageHelp = true, description = "Show this usage and exit")
     private boolean showHelp;
 
     @Spec
     private CommandSpec spec;
 
-    @Parameters(paramLabel = "REPO", description = "Name des GitHub-Repos, z. B. mediasystem")
+    @Parameters(paramLabel = "REPO", description = "Name of the GitHub repository, e.g. mediasystem")
     private String repo;
 
     @Option(names = {"-b", "--branch"}, paramLabel = "BRANCH",
-        description = "Branch auf GitHub (Standard: branch aus der Config)")
+        description = "Branch on GitHub (default: branch from the config)")
     private String branch;
 
     @Option(names = {"-f", "--force-creation"},
-        description = "Default-Config anlegen, falls das Repo noch keine hat. Startet noch nichts.")
+        description = "Create a default config if the repository has none. Does not start anything.")
     private boolean forceCreation;
 
     @Override
@@ -40,7 +40,7 @@ public class RefreshCommand implements Callable<Integer> {
             return forceCreation ? create(store, key) : warn(key);
         }
         if (forceCreation) {
-            spec.commandLine().getOut().println("Config existiert schon und bleibt unverändert: "
+            spec.commandLine().getOut().println("Config already exists and is left unchanged: "
                 + store.find(key).get());
         }
         RepoConfig config = store.require(key);
@@ -49,17 +49,17 @@ public class RefreshCommand implements Callable<Integer> {
     }
 
     private int warn(String key) {
-        spec.commandLine().getErr().println("Warnung: '" + key + "' hat noch keine Config, es wurde nichts gestartet."
-            + System.lineSeparator() + "Default-Config anlegen: testing refresh " + key + " --force-creation");
+        spec.commandLine().getErr().println("Warning: '" + key + "' has no config yet, nothing was started."
+            + System.lineSeparator() + "Create a default config: testing refresh " + key + " --force-creation");
         return 1;
     }
 
     private int create(ConfigStore store, String key) {
         Path file = store.userFile(key);
         String yaml = DefaultConfig.create(key, file);
-        spec.commandLine().getOut().println("Default-Config angelegt: " + file + System.lineSeparator()
+        spec.commandLine().getOut().println("Created default config: " + file + System.lineSeparator()
             + System.lineSeparator() + yaml + System.lineSeparator()
-            + "Bitte prüfen, dann starten mit: testing refresh " + key);
+            + "Please review it, then start with: testing refresh " + key);
         return 0;
     }
 }

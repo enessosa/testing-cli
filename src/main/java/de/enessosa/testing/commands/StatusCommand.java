@@ -12,10 +12,10 @@ import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Option;
 import picocli.CommandLine.Spec;
 
-@Command(name = "status", description = "Alle Testsysteme anzeigen.")
+@Command(name = "status", description = "List all test systems.")
 public class StatusCommand implements Runnable {
 
-    @Option(names = {"-h", "--help"}, usageHelp = true, description = "Diese Hilfe anzeigen")
+    @Option(names = {"-h", "--help"}, usageHelp = true, description = "Show this usage and exit")
     private boolean showHelp;
 
     private static final String ROW = "%-20s %-30s %-9s %-6s %s%n";
@@ -37,12 +37,12 @@ public class StatusCommand implements Runnable {
         out.printf(ROW, "REPO", "BRANCH", "COMMIT", "PORT", "CONTAINER");
         containers.forEach((key, list) -> {
             if (list.isEmpty()) {
-                out.printf(ROW, key, "-", "-", "-", "gestoppt");
+                out.printf(ROW, key, "-", "-", "-", "stopped");
                 return;
             }
             String[] first = list.getFirst();
             long running = list.stream().filter(c -> c[4].equals("running")).count();
-            out.printf(ROW, key, first[1], first[2], first[3], running + "/" + list.size() + " laufen");
+            out.printf(ROW, key, first[1], first[2], first[3], running + "/" + list.size() + " running");
         });
         out.flush();
     }

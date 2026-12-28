@@ -9,8 +9,8 @@ import java.util.Map;
 import java.util.Map.Entry;
 
 /**
- * Macht aus der aufgelösten Compose-Config eines Repos ein Testsystem, das Prod nicht berühren kann.
- * Was sich nicht sicher trennen lässt, wird abgelehnt.
+ * Turns the resolved Compose config of a repository into a test system that cannot touch production.
+ * Anything that cannot be separated safely is refused.
  */
 public final class ComposeTransformer {
 
@@ -26,21 +26,21 @@ public final class ComposeTransformer {
     }
 
     /**
-     * @param compose Ausgabe von docker compose config, wird verändert
-     * @param env Variablen für die Services aus env_services
-     * @param labels Labels für alle Container
+     * @param compose output of docker compose config, modified in place
+     * @param env variables for the services in env_services
+     * @param labels labels for all containers
      */
     public void apply(ObjectNode compose, int testPort, Map<String, String> env, Map<String, String> labels) {
-        // Namen neu vergeben lassen, sie hängen dann am Projekt <repo>-test
+        // let Compose assign new names, derived from the project <repo>-test
         compose.remove("name");
         for (String section : List.of("volumes", "networks", "secrets", "configs")) {
             for (Entry<String, JsonNode> entry : compose.path(section).properties()) {
                 String what = section + "." + entry.getKey();
                 if (entry.getValue().path("external").asBoolean()) {
-                    throw refuse(what + " ist external und gehört nicht zum Testsystem");
+                    throw refuse(what + " is external and does not belong to the test system");
                 }
                 if (section.equals("volumes") && !entry.getValue().path("driver_opts").isEmpty()) {
-                    throw refuse(what + " nutzt driver_opts und kann auf Prod-Daten zeigen");
+                    throw refuse(what + " uses driver_opts and may point to production data");
                 }
                 if (entry.getValue() instanceof ObjectNode node) {
                     node.remove("name");
@@ -50,11 +50,11 @@ public final class ComposeTransformer {
 
         JsonNode services = compose.path("services");
         if (!services.has(config.web().service())) {
-            throw new UserError("Service '" + config.web().service() + "' (web.service) fehlt in der Compose-Datei");
+            throw new UserError("Service '" + config.web().service() + "' (web.service) is missing in the Compose file");
         }
         for (String name : config.envServices()) {
             if (!services.has(name)) {
-                throw new UserError("Service '" + name + "' (env_services) fehlt in der Compose-Datei");
+                throw new UserError("Service '" + name + "' (env_services) is missing in the Compose file");
             }
         }
         boolean builds = false;
@@ -70,14 +70,14 @@ public final class ComposeTransformer {
             }
             if (config.envServices().contains(entry.getKey())) {
                 ObjectNode target = service.withObjectProperty("environment");
-                // $ verdoppeln, sonst ersetzt Compose im Wert noch einmal Variablen
+                // double every $, otherwise Compose interpolates the value again
                 env.forEach((key, value) -> target.put(key, value.replace("$", "$$")));
             }
             ObjectNode serviceLabels = service.withObjectProperty("labels");
             labels.forEach(serviceLabels::put);
         }
         if (!builds) {
-            throw refuse("kein Service hat 'build', es würde also nicht der Code aus dem Repo laufen");
+            throw refuse("no service has 'build', so the code from the repository would not be used");
         }
     }
 
@@ -85,20 +85,20 @@ public final class ComposeTransformer {
         for (String key : HOST_NAMESPACES) {
             String value = service.path(key).asText("");
             if (value.equals("host") || value.startsWith("container:")) {
-                throw refuse(name + " nutzt " + key + ": " + value);
+                throw refuse(name + " uses " + key + ": " + value);
             }
         }
         if (service.path("privileged").asBoolean() || !service.path("devices").isEmpty()) {
-            throw refuse(name + " will direkten Zugriff auf den Host (privileged/devices)");
+            throw refuse(name + " requires direct access to the host (privileged/devices)");
         }
         for (JsonNode from : service.path("volumes_from")) {
             if (from.asText().startsWith("container:")) {
-                throw refuse(name + " nutzt volumes_from " + from.asText());
+                throw refuse(name + " uses volumes_from " + from.asText());
             }
         }
         for (JsonNode volume : service.path("volumes")) {
             if (volume.path("type").asText().equals("bind") && !insideCheckout(volume.path("source").asText())) {
-                throw refuse(name + " bindet einen Ordner außerhalb des Checkouts ein: "
+                throw refuse(name + " mounts a path outside the checkout: "
                     + volume.path("source").asText());
             }
         }
@@ -107,7 +107,7 @@ public final class ComposeTransformer {
     private static void isolate(ObjectNode service) {
         service.remove("container_name");
         if (service.get("build") instanceof ObjectNode build) {
-            // sonst überschreibt der Test-Build ein gleichnamiges Prod-Image
+            // otherwise the test build overwrites a production image of the same name
             service.remove("image");
             build.remove("tags");
         }
@@ -131,7 +131,7 @@ public final class ComposeTransformer {
     private boolean insideCheckout(String source) {
         Path path = Path.of(source).normalize();
         try {
-            // Symlinks auflösen; noch nicht vorhandene Ordner legt Docker im Checkout an
+            // resolve symlinks; Docker creates missing directories inside the checkout
             Path existing = path;
             while (!existing.toFile().exists() && existing.getParent() != null) {
                 existing = existing.getParent();
@@ -144,6 +144,6 @@ public final class ComposeTransformer {
     }
 
     private static UserError refuse(String reason) {
-        return new UserError("Nicht sicher von Prod trennbar: " + reason);
+        return new UserError("Cannot be separated safely from production: " + reason);
     }
 }

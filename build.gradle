@@ -34,7 +34,7 @@ dependencies {
 
 tasks.withType(JavaCompile).configureEach {
   options.encoding = 'utf-8'
-  // Compiler-Warnungen sind Fehler; 'processing' meldet nur Annotationen ohne Prozessor (picocli)
+  // Compiler warnings are errors; 'processing' only reports annotations without a processor (picocli)
   options.compilerArgs += ['-Xlint:all,-processing', '-Werror']
 }
 
@@ -50,7 +50,7 @@ distributions {
   }
 }
 
-// Eigene kleine Java-Laufzeit, damit kein Java installiert sein muss
+// Small bundled Java runtime, so that Java does not have to be installed
 tasks.register('jlink', Exec) {
   def out = layout.buildDirectory.dir('runtime').get().asFile
   outputs.dir(out)
