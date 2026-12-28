@@ -1,10 +1,24 @@
 #!/usr/bin/env bash
-# Kopiert das CLI nach ~/.local, es läuft danach unabhängig von diesem Ordner.
+# Baut und testet das CLI im JDK-Container und installiert es nach ~/.local.
+# Auf dem Server wird nur Docker gebraucht, kein Java.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-app="$HOME/.local/share/mediasystem-cli/app"
-install -D -m 755 "$root/bin/mediasys-test" "$app/bin/mediasys-test"
-install -D -m 644 "$root/compose.test.yaml" "$app/compose.test.yaml"
-mkdir -p "$HOME/.local/bin"
-ln -sfn "$app/bin/mediasys-test" "$HOME/.local/bin/mediasys-test"
-echo "Installiert: mediasys-test"
+app="$HOME/.local/share/testing/app"
+cache="$HOME/.cache/testing-gradle"
+mkdir -p "$cache" "$app" "$HOME/.local/bin"
+
+docker run --rm --user "$(id -u):$(id -g)" -e GRADLE_USER_HOME=/gradle -e HOME=/tmp \
+  -v "$cache:/gradle" -v "$root:/work" -w /work eclipse-temurin:25-jdk \
+  ./gradlew --no-daemon --console=plain build installDist jlink
+
+for part in bin lib repos; do
+  rsync -a --delete "$root/build/install/testing/$part/" "$app/$part/"
+done
+rsync -a --delete "$root/build/runtime/" "$app/runtime/"
+
+cat > "$HOME/.local/bin/testing" <<EOF
+#!/bin/sh
+JAVA_HOME="$app/runtime" TESTING_REPOS="$app/repos" exec "$app/bin/testing" "\$@"
+EOF
+chmod +x "$HOME/.local/bin/testing"
+echo "Installiert: testing"

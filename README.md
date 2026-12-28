@@ -1,29 +1,48 @@
-# mediasystem-cli
+# mediasystem-cli: `testing`
 
-Testsystem für [MediaSystem](https://github.com/enessosa/MediaSystem) auf dem Heimserver, unabhängig vom Prod-System.
+Testsysteme für die eigenen GitHub-Repos auf dem Heimserver, getrennt vom jeweiligen Prod-System.
+Geschrieben in Java (picocli), Aufbau nach dem Vorbild von [mc-image-helper](https://github.com/itzg/mc-image-helper).
 
 ```bash
-./install.sh            # installieren bzw. nach Änderungen am CLI aktualisieren
-mediasys-test refresh   # neuesten Stand von main bauen und starten
+./install.sh                          # bauen, testen, installieren (braucht nur Docker, kein Java)
+testing refresh mediasystem           # main von GitHub bauen und starten
+testing refresh mediasystem -b xyz    # bestimmter Branch
 ```
 
 | Befehl | Wirkung |
 |---|---|
-| `mediasys-test refresh` | aktuellen `main`-Stand von GitHub holen, bauen, starten, Health-Check |
-| `mediasys-test refresh -b <branch>` | dasselbe für einen bestimmten Branch (auch `--branch`) |
-| `mediasys-test status` | Container, deployter Commit, Port |
-| `mediasys-test logs [service]` | Logs verfolgen |
-| `mediasys-test stop` | Stoppen, Test-DB bleibt erhalten |
-| `mediasys-test reset-db` | Test-DB löschen (mit Rückfrage) |
+| `testing refresh REPO [-b, --branch=BRANCH]` | Code von GitHub holen, bauen, starten, Health-Check |
+| `testing refresh REPO -f, --force-creation` | Default-Config anlegen, startet noch nichts |
+| `testing status` | alle Testsysteme mit Branch, Commit und Port |
+| `testing logs REPO [SERVICE]` | Logs verfolgen |
+| `testing stop REPO` | stoppen, Test-Daten bleiben erhalten |
+| `testing reset-db REPO` | alle Test-Daten löschen (mit Rückfrage) |
 
-## Aufbau
+Jeder Befehl kennt `-h, --help`.
 
-- **CLI:** `install.sh` kopiert es nach `~/.local/share/mediasystem-cli/app`, dieser Projektordner wird danach nicht mehr gebraucht.
-- **Code:** `refresh` holt `main` (oder den Branch aus `-b`) immer frisch von GitHub in den eigenen Checkout `~/.local/share/mediasystem-cli/src`, lokale MediaSystem-Ordner werden nie benutzt. Gebaut wird mit der `docker-compose.yml` aus MediaSystem, darüber liegt `compose.test.yaml`.
-- **`.env`:** wird direkt aus `/srv/mediasystem/.env` gelesen, nicht kopiert (echte API-Keys).
-- **Datenbank:** eigener Postgres-Container mit eigenem Volume und eigenen Zugangsdaten, in einem eigenen Docker-Netz.
-- **Port:** Prod-Port (`APP_PORT`, Standard 8580) + 1, also 8581.
+## Neues Repo
 
-Passt die Test-DB nicht mehr zu den Flyway-Migrationen (z. B. nach dem Wechsel von einem Branch zurück auf `main`), verweigert das Backend den Start. Dann `mediasys-test reset-db` und erneut `mediasys-test refresh`.
+Ohne Config gibt es nur eine Warnung. `testing refresh REPO --force-creation` leitet eine Config aus Compose-Datei
+oder Dockerfile ab und legt sie unter `~/.config/testing/REPO.yaml` ab. Sie übernimmt **nichts** aus der Prod-`.env`,
+listet aber die Namen der vorhandenen Variablen auf. Nach dem Prüfen startet ein normales `refresh` das System.
 
-Pfade lassen sich über `MEDIASYS_PROD_ENV`, `MEDIASYS_REPO_URL` und `MEDIASYS_TEST_HOME` ändern.
+Mitgelieferte Configs liegen in `repos/`. Eine gleichnamige Datei in `~/.config/testing` hat Vorrang.
+
+| Feld | Bedeutung |
+|---|---|
+| `repo`, `branch` | GitHub-Repo und Standard-Branch |
+| `compose` oder `services` | Compose-Datei im Repo oder Services direkt in der Config |
+| `web.service`, `web.port` | Service und Container-Port, der erreichbar sein soll |
+| `prod_port`, `prod_port_var` | Prod-Port, optional aus einer Variable der Prod-`.env`. Das Testsystem läuft auf dem nächsten Port |
+| `prod_env`, `env_allow` | Prod-`.env` und die Variablen, die daraus übernommen werden |
+| `env_override` | eigene Werte fürs Testsystem |
+| `env_services` | Services, die diese Variablen bekommen |
+| `health.path`, `health.status` | Health-Check, ohne `status` zählt alles unter HTTP 500 |
+
+## Trennung von Prod
+
+- Eigenes Compose-Projekt `REPO-test` mit eigenen Containern, Volumes, Netzen und Images.
+- Nur der Web-Port wird veröffentlicht.
+- Aus der Prod-`.env` kommt nur, was in `env_allow` steht. Die Werte werden nicht auf die Platte kopiert.
+- Abgelehnt werden: Host-Netzwerk, `privileged`, Geräte, externe Volumes und Netze, Ordner außerhalb des Checkouts.
+- Der Code kommt immer frisch von GitHub nach `~/.local/share/testing/src`, lokale Projektordner werden nie benutzt.
